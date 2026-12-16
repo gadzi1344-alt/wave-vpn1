@@ -1,0 +1,34 @@
+{
+  "name": "wave-vpn",
+  "version": "1.0.0",
+  "description": "WAVE VPN client",
+  "main": "main.js",
+  "author": "WAVE",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.wave.vpn",
+    "productName": "WAVE",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "index.html"],
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "WAVE-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "WAVE-Portable-${version}.${ext}"
+    }
+  }
+}

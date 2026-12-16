@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>WAVE</title>
+<meta name="claude:search" content="WAVE: прототип VPN-клиента в стиле Happ с эффектом «жидкого стекла». Строго чёрно-белый дизайн. Большая кнопка подключения с анимацией, серверы с пингом, подписки и настройки, плавающая стеклянная панель вкладок.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🛡️%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#fff;--ink:#000;--mute:#6e6e73;--glass:rgba(0,0,0,.045);--glass2:rgba(0,0,0,.09);
+  --stroke:rgba(0,0,0,.12);--hi:rgba(255,255,255,.9);--shadow:rgba(0,0,0,.12);
+  --glowbg:rgba(0,0,0,.07);--glowc:rgba(0,0,0,.18);--ok:#000;--accent:#000;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --sp:cubic-bezier(.34,1.56,.64,1);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#000;--ink:#fff;--mute:#8e8e93;--glass:rgba(255,255,255,.07);--glass2:rgba(255,255,255,.14);
+  --stroke:rgba(255,255,255,.16);--hi:rgba(255,255,255,.32);--shadow:rgba(0,0,0,.6);
+  --glowbg:rgba(255,255,255,.1);--glowc:rgba(255,255,255,.28);--ok:#fff;--accent:#fff}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#000;--ink:#fff;--mute:#8e8e93;--glass:rgba(255,255,255,.07);--glass2:rgba(255,255,255,.14);
+  --stroke:rgba(255,255,255,.16);--hi:rgba(255,255,255,.32);--shadow:rgba(0,0,0,.6);
+  --glowbg:rgba(255,255,255,.1);--glowc:rgba(255,255,255,.28);--ok:#fff;--accent:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.4 "Segoe UI Variable","SF Pro Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;transition:background .5s,color .5s}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* quiet mono glow */
+.glow{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60% 45% at 50% 34%,var(--glowbg),transparent 70%);opacity:.45;transition:opacity 1s}
+body.on .glow{opacity:1}
+/* glass */
+.glass{position:relative;background:var(--glass);border:1px solid var(--stroke);border-radius:26px;
+  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
+  box-shadow:inset 0 1.5px 0 var(--hi),inset 0 -1px 0 rgba(255,255,255,.06),inset 0 0 22px rgba(255,255,255,.05),0 14px 36px var(--shadow)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,0) 38%,rgba(255,255,255,0) 70%,rgba(255,255,255,.14));mix-blend-mode:soft-light}
+/* app */
+.app{position:relative;z-index:1;height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;padding:18px 18px 0}
+header{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.logo{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:var(--ink)}
+.logo svg{width:20px;height:20px;stroke:var(--bg)}
+.ibtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;transition:transform .35s var(--sp)}
+.ibtn:active{transform:scale(.88)}.ibtn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0 0 110px;overflow-y:auto;padding:4px 2px 20px;opacity:0;transform:translateY(14px) scale(.98);pointer-events:none;transition:opacity .45s,transform .5s var(--sp);scrollbar-width:none}
+.view.act{opacity:1;transform:none;pointer-events:auto}
+/* home */
+.home{display:flex;flex-direction:column;align-items:center;gap:22px}
+.status{text-align:center;margin-top:6px}
+.status h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;transition:color .4s}
+body.on .status h1{color:var(--ok)}
+.status p{margin:4px 0 0;color:var(--mute);font-variant-numeric:tabular-nums}
+.stage{position:relative;width:250px;height:250px;display:grid;place-items:center}
+.ring{position:absolute;inset:30px;border-radius:50%;border:1.5px solid var(--ok);opacity:0}
+body.on .ring{animation:pulse 3.2s ease-out infinite}body.on .ring:nth-child(2){animation-delay:1.06s}body.on .ring:nth-child(3){animation-delay:2.12s}
+@keyframes pulse{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+.spin{position:absolute;inset:18px;border-radius:50%;opacity:0;transition:opacity .3s;
+  background:conic-gradient(from 0deg,transparent 0 60%,var(--mute) 90%,var(--ink) 100%);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%)}
+body.busy .spin{opacity:1;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.power{width:168px;height:168px;border-radius:50%;display:grid;place-items:center;transition:transform .5s var(--sp),box-shadow .6s,background .6s;z-index:2}
+.power:active{transform:scale(.93)}
+.power svg{width:64px;height:64px;stroke:var(--mute);fill:none;stroke-width:2.2;stroke-linecap:round;transition:stroke .5s,filter .5s,transform .6s var(--sp)}
+body.on .power{background:var(--glass2);box-shadow:inset 0 2px 0 var(--hi),0 0 60px var(--glowc),0 14px 40px var(--shadow)}
+body.on .power svg{stroke:var(--ok);filter:drop-shadow(0 0 10px var(--ok));transform:scale(1.08)}
+body.busy .power svg{animation:breathe 1s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(.88);opacity:.6}}
+.srv{width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;text-align:left;transition:transform .35s var(--sp)}
+.srv:active{transform:scale(.97)}
+.cc{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--glass2);border:1px solid var(--stroke);flex:none}
+.srv .t{flex:1;min-width:0}.srv .t b{display:block;font-size:16px}.srv .t span{color:var(--mute);font-size:13px}
+.chev{width:18px;stroke:var(--mute);fill:none;stroke-width:2;stroke-linecap:round}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.stat{padding:14px 16px;overflow:hidden}
+.stat small{color:var(--mute);display:block}
+.stat b{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.stat b i{font-style:normal;font-size:12px;color:var(--mute);margin-left:3px}
+.stat svg{display:block;width:100%;height:34px;margin-top:6px}
+.stat polyline{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* lists */
+h2{margin:6px 4px 12px;font-size:24px;letter-spacing:-.02em}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;align-items:center;gap:14px;padding:12px 16px;width:100%;text-align:left;transition:transform .35s var(--sp),box-shadow .4s}
+.item:active{transform:scale(.97)}
+.item.sel{box-shadow:inset 0 1.5px 0 var(--hi),0 0 0 2px var(--accent),0 14px 36px var(--shadow)}
+.ping{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px}
+.ping.g{color:var(--ink)}.ping.y{color:var(--mute)}.ping.r{color:var(--mute);opacity:.65}
+.field{display:flex;gap:8px;padding:8px;margin-bottom:14px}
+.field input{flex:1;min-width:0;background:none;border:0;color:var(--ink);font:inherit;padding:0 10px}
+.field input::placeholder{color:var(--mute)}
+.btn{padding:11px 18px;border-radius:18px;font-weight:700;color:var(--bg);background:var(--ink);transition:transform .35s var(--sp)}
+.btn:active{transform:scale(.92)}
+.toggle{width:52px;height:30px;border-radius:30px;background:var(--glass2);border:1px solid var(--stroke);position:relative;flex:none;transition:background .35s}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:var(--mute);box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .45s var(--sp)}
+.toggle[aria-checked="true"]{background:var(--ink)}.toggle[aria-checked="true"]::after{transform:translateX(22px);background:var(--bg)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}
+.row small{display:block;color:var(--mute);font-weight:500}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);position:relative;padding:4px;border-radius:20px;margin:10px 0}
+.seg .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(25% - 2px);border-radius:16px;background:var(--glass2);box-shadow:inset 0 1px 0 var(--hi);transition:transform .5s var(--sp)}
+.seg button{position:relative;padding:10px 0;font-size:13px;font-weight:700;z-index:1}
+.empty{color:var(--mute);text-align:center;padding:26px}
+/* tab bar */
+nav{position:absolute;left:18px;right:18px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:5;display:grid;grid-template-columns:repeat(4,1fr);padding:6px;border-radius:32px}
+nav .pill{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:26px;background:var(--glass2);box-shadow:inset 0 1.5px 0 var(--hi),0 4px 14px var(--shadow);transform:translateX(calc(var(--i,0)*100%));transition:transform .6s var(--sp)}
+nav button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:11.5px;font-weight:600;color:var(--mute);transition:color .3s}
+nav button.act{color:var(--ink)}
+nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translate(-50%,-90px);z-index:9;padding:11px 20px;border-radius:30px;transition:transform .6s var(--sp);white-space:nowrap}
+.toast.show{transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="toast glass" id="toast" role="status"></div>
+
+<div class="app">
+  <header>
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.5-6 4.5-6 7 0s4.5 6 7 0c1.2-2.800 2.800-4 6-3"/></svg></div>WAVE</div>
+    <button class="ibtn glass" id="theme" aria-label="Сменить тему"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
+  </header>
+
+  <main>
+    <section class="view act" id="v0"><div class="home">
+      <div class="status"><h1 id="st">Отключено</h1><p id="sub">Нажмите, чтобы подключиться</p></div>
+      <div class="stage">
+        <div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="spin"></div>
+        <button class="power glass" id="power" aria-label="Подключиться"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1011.4 0"/></svg></button>
+      </div>
+      <button class="srv glass" id="cur"><div class="cc" id="curCc">NL</div><div class="t"><b id="curN">Нидерланды</b><span id="curM">Амстердам · VLESS</span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div class="stats">
+        <div class="stat glass"><small>Загрузка</small><b id="dn">0.0<i>Мбит/с</i></b><svg viewBox="0 0 100 34" preserveAspectRatio="none"><polyline id="gd" stroke="var(--ink)" points="0,33 100,33"/></svg></div>
+        <div class="stat glass"><small>Отдача</small><b id="up">0.0<i>Мбит/с</i></b><svg viewBox="0 0 100 34" preserveAspectRatio="none"><polyline id="gu" stroke="var(--mute)" points="0,33 100,33"/></svg></div>
+      </div>
+    </div></section>
+
+    <section class="view" id="v1"><h2>Серверы</h2><div class="list" id="servers"></div></section>
+
+    <section class="view" id="v2"><h2>Подписки</h2>
+      <div class="field glass"><input id="subIn" placeholder="Вставьте ссылку на подписку" aria-label="Ссылка на подписку"><button class="btn" id="subAdd">Добавить</button></div>
+      <div class="list" id="subs"></div>
+    </section>
+
+    <section class="view" id="v3"><h2>Настройки</h2>
+      <div class="glass" style="padding:12px 16px 6px"><b>Протокол</b>
+        <div class="seg glass" id="seg"><div class="pill"></div><button>VLESS</button><button>VMess</button><button>Trojan</button><button>SS</button></div></div>
+      <div class="list" style="margin-top:12px">
+        <div class="row glass"><div>Kill Switch<small>Блокировать трафик при обрыве</small></div><button class="toggle" role="switch" aria-checked="true"></button></div>
+        <div class="row glass"><div>Автоподключение<small>При запуске приложения</small></div><button class="toggle" role="switch" aria-checked="false"></button></div>
+        <div class="row glass"><div>Раздельное туннелирование<small>Выбрать приложения в обход VPN</small></div><button class="toggle" role="switch" aria-checked="false"></button></div>
+        <div class="row glass"><div>Fragment<small>Обход DPI-блокировок</small></div><button class="toggle" role="switch" aria-checked="true"></button></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="glass" id="nav"><div class="pill"></div>
+    <button class="act"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Главная</button>
+    <button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Серверы</button>
+    <button><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Подписки</button>
+    <button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Настройки</button>
+  </nav>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const S=[
+ {cc:"NL",n:"Нидерланды",c:"Амстердам",p:24},{cc:"DE",n:"Германия",c:"Франкфурт",p:38},
+ {cc:"FI",n:"Финляндия",c:"Хельсинки",p:52},{cc:"SE",n:"Швеция",c:"Стокгольм",p:47},
+ {cc:"US",n:"США",c:"Нью-Йорк",p:96},{cc:"JP",n:"Япония",c:"Токио",p:212}
+];
+let cur=0,state="off",t0=0,proto="VLESS",tmr,gdn=[],gup=[];
+const pc=p=>p<60?"g":p<150?"y":"r";
+
+/* tabs */
+function go(i){
+  $$(".view").forEach((v,k)=>v.classList.toggle("act",k===i));
+  $$("#nav button").forEach((b,k)=>b.classList.toggle("act",k===i));
+  $("#nav").style.setProperty("--i",i);
+}
+$$("#nav button").forEach((b,i)=>b.onclick=()=>go(i));
+$("#cur").onclick=()=>go(1);
+
+/* servers */
+function renderServers(){
+  $("#servers").innerHTML=S.map((s,i)=>`<button class="item glass ${i===cur?"sel":""}" data-i="${i}"><div class="cc">${s.cc}</div><div style="flex:1"><b>${s.n}</b><br><span style="color:var(--mute);font-size:13px">${s.c}</span></div><span class="ping ${pc(s.p)}">${s.p} мс</span></button>`).join("");
+  $$("#servers .item").forEach(b=>b.onclick=()=>{pick(+b.dataset.i);go(0);toast("Сервер: "+S[cur].n)});
+}
+function pick(i){
+  const was=state==="on";cur=i;const s=S[i];
+  $("#curCc").textContent=s.cc;$("#curN").textContent=s.n;$("#curM").textContent=s.c+" · "+proto;
+  renderServers();if(was){disconnect(true);setTimeout(connect,500)}
+}
+setInterval(()=>{S.forEach(s=>s.p=Math.max(12,s.p+Math.round((Math.random()-.5)*8)));if($("#v1").classList.contains("act"))renderServers()},2500);
+
+/* connect */
+function fmt(t){const s=Math.floor(t/1e3);return[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":")}
+function connect(){
+  if(state!=="off")return;state="busy";document.body.classList.add("busy");
+  $("#st").textContent="Подключение…";$("#sub").textContent=S[cur].c+" · "+proto;
+  setTimeout(()=>{
+    state="on";document.body.classList.remove("busy");document.body.classList.add("on");
+    $("#st").textContent="Подключено";t0=Date.now();gdn=[];gup=[];
+    tmr=setInterval(tick,700);tick();toast("Защищённое соединение установлено");
+  },1800);
+}
+function disconnect(silent){
+  clearInterval(tmr);state="off";document.body.classList.remove("on","busy");
+  $("#st").textContent="Отключено";$("#sub").textContent="Нажмите, чтобы подключиться";
+  $("#dn").innerHTML='0.0<i>Мбит/с</i>';$("#up").innerHTML='0.0<i>Мбит/с</i>';
+  $("#gd").setAttribute("points","0,33 100,33");$("#gu").setAttribute("points","0,33 100,33");
+  if(!silent)toast("Отключено");
+}
+function tick(){
+  $("#sub").textContent=fmt(Date.now()-t0)+" · "+S[cur].c;
+  const d=20+Math.random()*80,u=4+Math.random()*26;gdn.push(d);gup.push(u);
+  if(gdn.length>24){gdn.shift();gup.shift()}
+  $("#dn").innerHTML=d.toFixed(1)+"<i>Мбит/с</i>";$("#up").innerHTML=u.toFixed(1)+"<i>Мбит/с</i>";
+  const line=(a,m)=>a.map((v,i)=>(i/(23)*100).toFixed(1)+","+(32-v/m*30).toFixed(1)).join(" ");
+  $("#gd").setAttribute("points",line(gdn,100));$("#gu").setAttribute("points",line(gup,30));
+}
+$("#power").onclick=()=>state==="off"?connect():state==="on"?disconnect():0;
+
+/* subscriptions */
+const subs=[{n:"Основная подписка",d:"6 серверов · до 12.03.2027",on:true},{n:"Резервная",d:"3 сервера · до 01.02.2027",on:false}];
+function renderSubs(){
+  $("#subs").innerHTML=subs.length?subs.map((s,i)=>`<div class="row glass"><div><b>${s.n}</b><small>${s.d}</small></div><button class="toggle" role="switch" aria-checked="${s.on}" data-i="${i}"></button></div>`).join(""):'<div class="empty glass">Подписок пока нет. Вставьте ссылку выше.</div>';
+  $$("#subs .toggle").forEach(t=>t.onclick=()=>{subs[+t.dataset.i].on=!subs[+t.dataset.i].on;renderSubs()});
+}
+$("#subAdd").onclick=()=>{
+  const v=$("#subIn").value.trim();
+  if(!/^https?:\/\//.test(v)){toast("Нужна ссылка, начинающаяся с https://");return}
+  subs.unshift({n:new URL(v).hostname,d:"Обновлено только что",on:true});$("#subIn").value="";renderSubs();toast("Подписка добавлена");
+};
+
+/* settings */
+$$("#v3 .row .toggle").forEach(t=>t.onclick=()=>t.setAttribute("aria-checked",t.getAttribute("aria-checked")!=="true"));
+$$("#seg button").forEach((b,i)=>b.onclick=()=>{proto=b.textContent;$("#seg .pill").style.transform=`translateX(${i*100}%)`;$("#curM").textContent=S[cur].c+" · "+proto});
+
+/* theme */
+const root=document.documentElement;
+$("#theme").onclick=()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";
+};
+
+/* toast */
+let tt;function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("show"),2200)}
+
+renderServers();renderSubs();
+</script>
+</body>
+</html>
